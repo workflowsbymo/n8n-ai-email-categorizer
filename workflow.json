@@ -1,0 +1,621 @@
+{
+  "name": "AI Email Categorizer",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {},
+        "options": {}
+      },
+      "id": "696996f3-8b47-4d21-af58-11da0b6e2b5d",
+      "name": "Gmail Trigger",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        320
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ee3d1080-36d0-4743-97c2-7be032364db1",
+              "leftValue": "={{ $json.from.value[0].address }}",
+              "rightValue": "your-email@example.com",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "ignoreCase": true
+        }
+      },
+      "id": "daf20068-8008-4d07-84ae-1a50d9a4509d",
+      "name": "Skip my own emails",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        240,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o-mini",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You sort emails for a business owner. Choose exactly one category:\n\"Sponsorship Requests\" = brands or agencies asking to sponsor, collaborate or pay for promotion.\n\"People Selling Me Stuff\" = cold sales pitches, services, tools, SEO/marketing offers, newsletters selling something.\n\"Invoices & Receipts\" = invoices, receipts, payment confirmations, billing notices.\n\"Worthwhile\" = a real person, client, lead, friend, recruiter, hiring manager, job offer, interview invitation, job application update, or anything that may need a reply. If unsure, choose \"Worthwhile\".\nIf unsure, choose \"Worthwhile\".\nReply with JSON only: {\"category\":\"<one of the four exact names>\",\"reason\":\"<max 12 words>\"}"
+            },
+            {
+              "content": "=From: {{ $json.from.text }} | Subject: {{ $json.subject }} | Body: {{ ($json.text || '').slice(0, 3000) }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {
+          "textFormat": {
+            "textOptions": {}
+          }
+        }
+      },
+      "id": "4eab2c8a-14de-4eb5-a13c-4d4b2ae5cea0",
+      "name": "Classify email",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        480,
+        320
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const allowed = [\"Sponsorship Requests\",\"People Selling Me Stuff\",\"Invoices & Receipts\",\"Worthwhile\"];\nlet cat = \"Worthwhile\", reason = \"\";\ntry {\n  const raw = $json.output?.[0]?.content?.[0]?.text ?? $json.message?.content ?? $json.content ?? $json.text ?? $json;\n  const parsed = typeof raw === \"string\" ? JSON.parse(raw.replace(/```json|```/g, \"\").trim()) : raw;\n  if (allowed.includes(parsed.category)) cat = parsed.category;\n  reason = parsed.reason || \"\";\n} catch (e) { reason = \"AI output unreadable - defaulted\"; }\nreturn { json: { category: cat, reason, messageId: $('Gmail Trigger').item.json.id } };"
+      },
+      "id": "2027024e-96fc-4899-b54b-29f001438bb5",
+      "name": "Check category",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "f7000365-dc20-4543-ac77-ecbbaabfb63b",
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "Sponsorship Requests",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Sponsorship Requests"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "50477321-9b97-4832-a385-a2275ad64165",
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "People Selling Me Stuff",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "People Selling Me Stuff"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "fa840128-f832-48e8-b57a-792b4e437309",
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "Invoices & Receipts",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Invoices & Receipts"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "4877b326-908d-4027-b24b-2d3c8b5ddfe5",
+                    "leftValue": "={{ $json.category }}",
+                    "rightValue": "Worthwhile",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Worthwhile"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "37d260b3-8fb1-4cb8-9b74-5531330d2aab",
+      "name": "Route by category",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1040,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('Check category').item.json.messageId }}",
+        "labelIds": [
+          "REPLACE_WITH_SPONSORSHIP_LABEL_ID"
+        ]
+      },
+      "id": "1f10b8ff-3859-408a-a83d-faf794fc419f",
+      "name": "Add label: Sponsorship",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1328,
+        0
+      ],
+      "webhookId": "f1549149-f2b1-4c4d-9dfc-2d1becde5ad5",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $('Check category').item.json.messageId }}"
+      },
+      "id": "da9881b4-c3b0-4078-bb21-6bc584599e11",
+      "name": "Mark as read: Sponsorship",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1584,
+        0
+      ],
+      "webhookId": "f5a91237-8d9e-4df2-b9c2-1d73f04fea79",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "removeLabels",
+        "messageId": "={{ $('Check category').item.json.messageId }}",
+        "labelIds": [
+          "INBOX"
+        ]
+      },
+      "id": "2b87a5f8-95e8-40fb-a009-00db9e8f0b4e",
+      "name": "Archive: Sponsorship",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1840,
+        0
+      ],
+      "webhookId": "9ee458f8-b021-4cb0-8428-1e948a7cf6af",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('Check category').item.json.messageId }}",
+        "labelIds": [
+          "REPLACE_WITH_SELLING_LABEL_ID"
+        ]
+      },
+      "id": "57a3dec3-c7b7-4286-811f-4e5a9d13fc73",
+      "name": "Add label: Selling",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1328,
+        208
+      ],
+      "webhookId": "d02d81d3-32f2-4ea9-b745-b06a73639c22",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $('Check category').item.json.messageId }}"
+      },
+      "id": "77c14505-a81c-4833-8d55-9449516466c6",
+      "name": "Mark as read: Selling",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1584,
+        208
+      ],
+      "webhookId": "244c10de-6a58-4d28-9f88-33e98e32ed87",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "removeLabels",
+        "messageId": "={{ $('Check category').item.json.messageId }}",
+        "labelIds": [
+          "INBOX"
+        ]
+      },
+      "id": "843249e5-04b6-402a-b63f-20709a5a11f6",
+      "name": "Archive: Selling",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1840,
+        208
+      ],
+      "webhookId": "cac4f136-045d-4662-b21a-02f43ad34941",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('Check category').item.json.messageId }}",
+        "labelIds": [
+          "REPLACE_WITH_INVOICES_LABEL_ID"
+        ]
+      },
+      "id": "27d1d62a-f9b4-4539-98ef-bd3e18657ed1",
+      "name": "Add label: Invoices",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1328,
+        400
+      ],
+      "webhookId": "fa021b6d-50af-4b05-8f86-508183979c2f",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $('Check category').item.json.messageId }}"
+      },
+      "id": "b26cf9f8-bd56-4a0e-88e8-964e1deae646",
+      "name": "Mark as read: Invoices",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1584,
+        400
+      ],
+      "webhookId": "32a2d16d-79fc-41c8-826d-609b68d2f05c",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "removeLabels",
+        "messageId": "={{ $('Check category').item.json.messageId }}",
+        "labelIds": [
+          "INBOX"
+        ]
+      },
+      "id": "0e0d8797-6454-4b02-8521-d71cb7004154",
+      "name": "Archive: Invoices",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1840,
+        400
+      ],
+      "webhookId": "d06e43a3-f6bc-43dd-8336-8a3ade43dea6",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('Check category').item.json.messageId }}",
+        "labelIds": [
+          "REPLACE_WITH_WORTHWHILE_LABEL_ID"
+        ]
+      },
+      "id": "11cd3346-2ad8-4180-a212-af46efa9349c",
+      "name": "Add label: Worthwhile",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1328,
+        608
+      ],
+      "webhookId": "0b4a49c9-1dad-44e5-a14d-d750b8d84753",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Skip my own emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip my own emails": {
+      "main": [
+        [
+          {
+            "node": "Classify email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify email": {
+      "main": [
+        [
+          {
+            "node": "Check category",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check category": {
+      "main": [
+        [
+          {
+            "node": "Route by category",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by category": {
+      "main": [
+        [
+          {
+            "node": "Add label: Sponsorship",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Add label: Selling",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Add label: Invoices",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Add label: Worthwhile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add label: Sponsorship": {
+      "main": [
+        [
+          {
+            "node": "Mark as read: Sponsorship",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark as read: Sponsorship": {
+      "main": [
+        [
+          {
+            "node": "Archive: Sponsorship",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add label: Selling": {
+      "main": [
+        [
+          {
+            "node": "Mark as read: Selling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark as read: Selling": {
+      "main": [
+        [
+          {
+            "node": "Archive: Selling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add label: Invoices": {
+      "main": [
+        [
+          {
+            "node": "Mark as read: Invoices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark as read: Invoices": {
+      "main": [
+        [
+          {
+            "node": "Archive: Invoices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Africa/Lagos"
+  },
+  "meta": {},
+  "nodeGroups": [],
+  "tags": []
+}
